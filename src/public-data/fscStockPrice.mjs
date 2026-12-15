@@ -19,8 +19,8 @@ const SYMBOL_RE = /^[A-Z0-9]{6}$/;
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-export function marketCapError(reason, { code = BROKER_ERROR_CODES.API_ERROR, status, retryable, details } = {}) {
-  return new BrokerError(reason, {
+export function marketCapError(reason, { code = BROKER_ERROR_CODES.API_ERROR, status, retryable, details, message } = {}) {
+  return new BrokerError(message ? `${reason}: ${message}` : reason, {
     code,
     status,
     retryable,
