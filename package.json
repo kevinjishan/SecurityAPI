@@ -1,7 +1,7 @@
 {
   "name": "security-api-reference",
   "version": "1.0.0",
-  "description": "Kiwoom, LS, DB, and Korea Investment Securities Open API reference SDK for broker metadata, read-only services, realtime subscriptions, and guarded order request builders.",
+  "description": "Kiwoom, LS, DB, and Korea Investment Securities Open API reference SDK for broker metadata, read-only services, realtime subscriptions, guarded order request builders, and a data.go.kr daily market-cap source.",
   "private": true,
   "type": "module",
   "main": "./src/index.mjs",
@@ -11,7 +11,8 @@
     "./capabilities": "./src/capabilities/index.mjs",
     "./core": "./src/core/index.mjs",
     "./metadata": "./src/metadata/index.mjs",
-    "./services": "./src/services/index.mjs"
+    "./services": "./src/services/index.mjs",
+    "./public-data": "./src/public-data/index.mjs"
   },
   "scripts": {
     "generate:docs": "node scripts/generate-docs.mjs",
@@ -59,7 +60,9 @@
     "korea-investment",
     "broker-api",
     "openapi",
-    "sdk"
+    "sdk",
+    "data-go-kr",
+    "market-cap"
   ],
   "license": "UNLICENSED",
   "bugs": {
