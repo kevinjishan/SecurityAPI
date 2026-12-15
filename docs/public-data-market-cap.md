@@ -16,7 +16,7 @@ const result = await service.getDailyMarketCap({ basDt: "20261214", market: "KOS
 if (result.ok) {
   result.data.rows;     // [{ symbol, isin, close_krw, listed_shares, market_cap_krw }] — 원 단위 정수 문자열, 종목코드순
   result.pages;         // [{ page, sha256, receivedAt, bytes }] — 포털 응답 원문 바이트와 그 SHA-256
-  result.receivedAt;    // 마지막 페이지를 받은 시각(ISO)
+  result.receivedAt;    // 페이지 중 가장 늦게 받은 시각 — UTC ISO(…Z)로 통일
 } else {
   result.error.code;            // BrokerError 코드 (AUTH_ERROR, HTTP_ERROR, API_ERROR, …)
   result.error.details.reason;  // MARKET_CAP_* 이유 코드 (strategy-lab과 같은 이름)
@@ -24,7 +24,7 @@ if (result.ok) {
 ```
 
 - 서비스는 예외를 던지지 않고 `ok: false`를 돌려준다. 페이지 하나라도 실패하면 부분 결과 없이 실패한다.
-- 이미 받아 둔 원문이 있으면 `pageSource: async (pageNo) => ({ bytes, receivedAt }) | null`로 넘긴다. 넘긴 페이지는 요청 수(`requests`)에 세지 않으며, 모든 페이지를 넘기면 `client` 없이도 동작한다.
+- 이미 받아 둔 원문이 있으면 `pageSource: async (pageNo) => ({ bytes, receivedAt }) | null`로 넘긴다. `receivedAt`은 시간대 표기(`Z` 또는 `±HH:MM`)가 있는 ISO 8601이어야 하며, 없으면 `MARKET_CAP_RECEIVED_AT_INVALID`로 실패한다. 서로 다른 시간대 표기가 섞여도 시각으로 비교해 가장 늦은 시각을 고른다. 넘긴 페이지는 요청 수(`requests`)에 세지 않으며, 모든 페이지를 넘기면 `client` 없이도 동작한다.
 - `maxRequests` 기본 6, 상한 12. 요청 시작 간격은 클라이언트 인스턴스당 최소 1.1초.
 
 ## 인증키
