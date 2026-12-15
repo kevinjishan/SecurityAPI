@@ -220,3 +220,13 @@ test("invalid request scope or page number -> VALIDATION_ERROR without fetching"
   }
   assert.equal(calls.length, 0);
 });
+
+test("HTTP 401 and 403 -> AUTH_ERROR keeping MARKET_CAP_HTTP_<status>", async () => {
+  for (const status of [401, 403]) {
+    const { client } = makeClient({ fetch: async () => new Response("denied", { status }) });
+    const error = await captureError(client.getStockPricePage(request));
+    assert.equal(error.code, "AUTH_ERROR");
+    assert.equal(error.status, status);
+    assert.equal(error.details.reason, `MARKET_CAP_HTTP_${status}`);
+  }
+});

@@ -40,7 +40,7 @@ function makeStrategyLabRoot({ tamper } = {}) {
   const snapDir = join(root, "data/kr-daily-market-cap/20261214/KOSPI");
   mkdirSync(snapDir, { recursive: true });
   const text = JSON.stringify(snapshot);
-  writeFileSync(join(snapDir, `${sha256(text)}.json`), text);
+  writeFileSync(join(snapDir, `${sha256(text)}.json`), `${text}\n`); // AtomicStore.write는 끝에 줄바꿈을 붙인다
   return root;
 }
 

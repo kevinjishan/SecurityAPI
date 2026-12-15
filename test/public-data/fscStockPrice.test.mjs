@@ -145,3 +145,30 @@ test("scope errors are VALIDATION_ERROR, source errors are API_ERROR", () => {
   assert.throws(() => assertMarketCapScope("x", "KOSPI"), (e) => e.code === "VALIDATION_ERROR");
   assert.throws(() => inspectStockPricePage(bytesOf("nope")), (e) => e.code === "API_ERROR");
 });
+
+// strategy-lab은 JSON.parse(Buffer)로 읽는다: BOM은 남아 거부되고, 잘못된 UTF-8은 대체 문자로 관대하게 읽힌다.
+test("parity: a page starting with a UTF-8 BOM is rejected like strategy-lab", () => {
+  const [bytes] = threeRowPages();
+  const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...bytes]);
+  assert.throws(() => inspectStockPricePage(withBom), rejectsWith("MARKET_CAP_SOURCE_JSON_INVALID"));
+});
+
+test("parity: invalid UTF-8 inside an unused field is accepted like strategy-lab", () => {
+  const text = new TextDecoder().decode(onePage([row({ ...SAMSUNG, itmsNm: "AB" })]));
+  const [before, after] = text.split('"AB"');
+  const bytes = new Uint8Array([...bytesOf(`${before}"A`), 0xec, 0x82, ...bytesOf(`B"${after}`)]);
+  const data = normalizeDailyMarketCapPages({ ...scope, pages: [bytes] });
+  assert.equal(data.rows[0].market_cap_krw, "633401257654000");
+});
+
+test("JSON resultCode auth failures map to AUTH_ERROR and keep only the code", () => {
+  const auth = onePage([row(SAMSUNG)], { resultCode: "30" });
+  assert.throws(() => inspectStockPricePage(auth), (e) => {
+    assert.equal(e.code, "AUTH_ERROR");
+    assert.equal(e.details.reason, "MARKET_CAP_SOURCE_REJECTED");
+    assert.equal(e.details.resultCode, "30");
+    return true;
+  });
+  const other = onePage([row(SAMSUNG)], { resultCode: "22" });
+  assert.throws(() => inspectStockPricePage(other), (e) => e.code === "API_ERROR" && e.details.resultCode === "22");
+});

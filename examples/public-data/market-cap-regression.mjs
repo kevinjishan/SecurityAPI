@@ -40,9 +40,9 @@ function readCapture(pageNo) {
 const snapshots = readdirSync(snapDir).filter((name) => name.endsWith(".json"));
 const chosen = values.sha256 ? `${values.sha256}.json` : snapshots.length === 1 ? snapshots[0] : null;
 if (!chosen || !snapshots.includes(chosen)) fail(`choose a snapshot with --sha256 (found ${snapshots.length})`);
-const snapshotText = readFileSync(join(snapDir, chosen), "utf8");
-if (sha256(snapshotText) !== chosen.replace(/\.json$/, "")) fail("snapshot file sha256 mismatch");
-const snapshot = JSON.parse(snapshotText);
+// strategy-lab은 sha256(JSON.stringify(snapshot))를 파일 이름으로 쓰고, 파일에는 끝 줄바꿈을 붙여 저장한다.
+const snapshot = JSON.parse(readFileSync(join(snapDir, chosen), "utf8"));
+if (sha256(JSON.stringify(snapshot)) !== chosen.replace(/\.json$/, "")) fail("snapshot sha256 mismatch");
 
 const result = await new DailyMarketCapService().getDailyMarketCap({
   basDt: date,

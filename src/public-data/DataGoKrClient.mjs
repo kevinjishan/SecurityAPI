@@ -1,7 +1,7 @@
 // 공공데이터포털(data.go.kr) 읽기 클라이언트.
 // 원문 바이트를 그대로 돌려준다(지문 보존). 인증키는 어떤 출력에도 싣지 않는다.
 import { BROKER_ERROR_CODES } from "../core/index.mjs";
-import { FSC_STOCK_PRICE_ENDPOINT, assertMarketCapScope, marketCapError } from "./fscStockPrice.mjs";
+import { AUTH_RESULT_CODES, FSC_STOCK_PRICE_ENDPOINT, assertMarketCapScope, marketCapError } from "./fscStockPrice.mjs";
 
 export const DATA_GO_KR_SERVICE_KEY_ENV = "DATA_GO_KR_SERVICE_KEY";
 
@@ -13,7 +13,6 @@ const AUTH_MESSAGES = new Set([
   "UNREGISTERED_IP_ERROR",
   "DEADLINE_HAS_EXPIRED_ERROR",
 ]);
-const AUTH_REASON_CODES = new Set(["20", "30", "31", "32"]);
 const REDACTED = Object.freeze({ source: "data.go.kr", serviceKey: "[REDACTED]" });
 const lenientDecoder = new TextDecoder("utf-8");
 
@@ -60,7 +59,7 @@ function portalXmlError(bytes) {
 
   const returnAuthMsg = portalTag(text, "returnAuthMsg");
   const returnReasonCode = portalTag(text, "returnReasonCode");
-  const isAuth = AUTH_MESSAGES.has(returnAuthMsg) || AUTH_REASON_CODES.has(returnReasonCode);
+  const isAuth = AUTH_MESSAGES.has(returnAuthMsg) || AUTH_RESULT_CODES.has(returnReasonCode);
   return marketCapError("MARKET_CAP_SOURCE_REJECTED", {
     code: isAuth ? BROKER_ERROR_CODES.AUTH_ERROR : BROKER_ERROR_CODES.API_ERROR,
     details: { returnAuthMsg, returnReasonCode },
@@ -147,7 +146,7 @@ export class DataGoKrClient {
         await response.body?.cancel().catch(() => {});
         const status = Number(response.status ?? 0);
         throw marketCapError(`MARKET_CAP_HTTP_${status}`, {
-          code: BROKER_ERROR_CODES.HTTP_ERROR,
+          code: status === 401 || status === 403 ? BROKER_ERROR_CODES.AUTH_ERROR : BROKER_ERROR_CODES.HTTP_ERROR,
           status,
           retryable: status >= 500 || status === 429,
         });

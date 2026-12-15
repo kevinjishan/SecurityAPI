@@ -17,7 +17,8 @@ export const MARKETS = Object.freeze(["KOSPI", "KOSDAQ"]);
 const MARKET_SET = new Set(MARKETS);
 const SYMBOL_RE = /^[A-Z0-9]{6}$/;
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// 공공데이터포털 공통 오류코드 중 인증 계열(20 접근거부, 30 미등록키, 31 기한만료, 32 미등록IP).
+export const AUTH_RESULT_CODES = new Set(["20", "30", "31", "32"]);
 
 export function marketCapError(reason, { code = BROKER_ERROR_CODES.API_ERROR, status, retryable, details, message } = {}) {
   return new BrokerError(message ? `${reason}: ${message}` : reason, {
@@ -57,13 +58,21 @@ export function assertMarketCapScope(tradeDate, market) {
 export function inspectStockPricePage(bytes) {
   let parsed;
   try {
-    parsed = JSON.parse(decoder.decode(bytes));
+    // strategy-lab의 JSON.parse(Buffer)와 같게: 관대한 UTF-8 디코딩, BOM 유지(→ 파싱 실패).
+    parsed = JSON.parse(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("utf8"));
   } catch {
     throw marketCapError("MARKET_CAP_SOURCE_JSON_INVALID");
   }
 
   const response = parsed?.response;
-  if (response?.header?.resultCode !== "00") throw marketCapError("MARKET_CAP_SOURCE_REJECTED");
+  const resultCode = response?.header?.resultCode;
+  if (resultCode !== "00") {
+    const code = typeof resultCode === "string" && /^[A-Z0-9_]{1,40}$/.test(resultCode) ? resultCode : null;
+    throw marketCapError("MARKET_CAP_SOURCE_REJECTED", {
+      code: AUTH_RESULT_CODES.has(code) ? BROKER_ERROR_CODES.AUTH_ERROR : BROKER_ERROR_CODES.API_ERROR,
+      details: { resultCode: code },
+    });
+  }
 
   const body = response.body;
   const rows = body?.items?.item;
