@@ -151,3 +151,41 @@ test("non-BrokerError thrown by a pageSource is wrapped without its message", as
   assert.ok(!result.error.message.includes("/secret/path"));
   assert.ok(marketCapError);
 });
+
+// receivedAt은 소비자가 「언제부터 쓸 수 있나」를 판단하는 값이다. 시간대 표기가 섞여도 실제 가장 늦은 시각을 UTC로.
+function twoPageSource(times) {
+  const pages = pagesFor(1500);
+  return async (pageNo) => ({ bytes: pages[pageNo - 1], receivedAt: times[pageNo - 1] });
+}
+
+test("receivedAt is the latest instant even when offsets are mixed, normalized to UTC", async () => {
+  // 16:20+09:00 = 07:20Z (이름), 07:26Z (늦음). 문자열 정렬이면 16:20+09:00을 고른다.
+  const pageSource = twoPageSource(["2026-12-15T16:20:00+09:00", "2026-12-15T07:26:00.000Z"]);
+  const result = await new DailyMarketCapService().getDailyMarketCap({ ...scope, pageSource });
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(result.receivedAt, "2026-12-15T07:26:00.000Z");
+});
+
+test("pages[].receivedAt are normalized to UTC ISO", async () => {
+  const pageSource = twoPageSource(["2026-12-15T16:20:00+09:00", "2026-12-15T07:26:00Z"]);
+  const result = await new DailyMarketCapService().getDailyMarketCap({ ...scope, pageSource });
+  assert.deepEqual(result.pages.map((p) => p.receivedAt), ["2026-12-15T07:20:00.000Z", "2026-12-15T07:26:00.000Z"]);
+});
+
+test("receivedAt without an explicit offset or in a non-ISO form is rejected", async () => {
+  for (const bad of ["2026-12-15T16:20:00", "2026-12-15", "Tue Dec 15 2026 16:20:00 GMT+0900", "2026-12-15T16:20:00+0900"]) {
+    const pageSource = twoPageSource([bad, "2026-12-15T07:26:00Z"]);
+    const result = await new DailyMarketCapService().getDailyMarketCap({ ...scope, pageSource });
+    assert.equal(result.ok, false, bad);
+    assert.equal(result.error.code, "VALIDATION_ERROR", bad);
+    assert.equal(result.error.details.reason, "MARKET_CAP_RECEIVED_AT_INVALID", bad);
+  }
+});
+
+test("a client returning an offset-less receivedAt is rejected too", async () => {
+  const pages = pagesFor(10);
+  const client = { async getStockPricePage() { return { bytes: pages[0], receivedAt: "2026-12-15T16:20:00" }; } };
+  const result = await new DailyMarketCapService({ client }).getDailyMarketCap(scope);
+  assert.equal(result.ok, false);
+  assert.equal(result.error.details.reason, "MARKET_CAP_RECEIVED_AT_INVALID");
+});

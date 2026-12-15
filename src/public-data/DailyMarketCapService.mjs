@@ -10,6 +10,8 @@ import {
 
 const NUM_OF_ROWS = 1000;
 const MAX_REQUESTS_LIMIT = 12;
+// 시간대 표기(Z 또는 ±HH:MM)가 있는 ISO 8601 시각만 받는다. 표기가 없으면 해석이 실행 환경에 따라 달라진다.
+const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function source() {
   return { ...FSC_STOCK_PRICE_SOURCE };
@@ -43,7 +45,7 @@ export class DailyMarketCapService {
 
         const header = inspectStockPricePage(page.bytes);
         if (header.number !== pageNo) throw marketCapError("MARKET_CAP_PAGE_IDENTITY_MISMATCH");
-        return { page: pageNo, sha256: header.sha256, receivedAt: page.receivedAt, bytes: page.bytes, header };
+        return { page: pageNo, sha256: header.sha256, receivedAt: toUtcInstant(page.receivedAt), bytes: page.bytes, header };
       };
 
       const first = await fetchPage(1);
@@ -61,7 +63,7 @@ export class DailyMarketCapService {
         source: source(),
         data,
         pages,
-        receivedAt: pages.map((p) => p.receivedAt).sort().at(-1),
+        receivedAt: new Date(Math.max(...pages.map((p) => Date.parse(p.receivedAt)))).toISOString(),
         requests,
       };
     } catch (error) {
@@ -79,10 +81,19 @@ async function callPageSource(pageSource, pageNo) {
     throw marketCapError("MARKET_CAP_PAGE_SOURCE_FAILED");
   }
   if (supplied == null) return null;
-  if (!(supplied.bytes instanceof Uint8Array) || !Number.isFinite(Date.parse(supplied.receivedAt))) {
+  if (!(supplied.bytes instanceof Uint8Array)) {
     throw marketCapError("MARKET_CAP_PAGE_SOURCE_FAILED", { code: BROKER_ERROR_CODES.VALIDATION_ERROR });
   }
   return supplied;
+}
+
+// 소비자가 자료 사용 가능 시점을 판단하는 값이므로 시각으로 비교하고 UTC ISO로 통일한다.
+function toUtcInstant(value) {
+  const time = typeof value === "string" && ISO_INSTANT_RE.test(value) ? Date.parse(value) : Number.NaN;
+  if (!Number.isFinite(time)) {
+    throw marketCapError("MARKET_CAP_RECEIVED_AT_INVALID", { code: BROKER_ERROR_CODES.VALIDATION_ERROR });
+  }
+  return new Date(time).toISOString();
 }
 
 function toMarketCapError(error) {
