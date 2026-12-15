@@ -152,3 +152,14 @@ export {
   simpleMovingAverage,
   stochasticOscillator,
 } from "./services/index.mjs";
+
+export {
+  DATA_GO_KR_SERVICE_KEY_ENV,
+  DailyMarketCapService,
+  DataGoKrClient,
+  FSC_STOCK_PRICE_ENDPOINT,
+  FSC_STOCK_PRICE_SOURCE,
+  inspectStockPricePage,
+  normalizeDailyMarketCapPages,
+  serviceKeyFromEnv,
+} from "./public-data/index.mjs";

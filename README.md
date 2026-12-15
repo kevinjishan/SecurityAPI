@@ -16,6 +16,10 @@ npm run examples:live-readonly:validate
 
 Markdown 레퍼런스는 `docs/`에, SDK용 JSON manifest는 `data/generated/`에, 원본 JSON 스냅샷은 `data/raw/`에 저장됩니다.
 
+## 공공데이터포털 일별 시가총액
+
+증권사와 별도로, 금융위원회 주식시세정보(공공데이터포털)에서 KOSPI·KOSDAQ 기준일 전 종목 시가총액(원 단위)을 받는 읽기 공급원을 `security-api-reference/public-data`로 제공합니다. 인증키는 `DATA_GO_KR_SERVICE_KEY`로 호출 프로세스가 주입합니다. 사용법·단위(LS `t1305`는 백만 원)·백테스트 주의·M1 회귀 대조는 [docs/public-data-market-cap.md](docs/public-data-market-cap.md)에 있습니다.
+
 ## SDK 확장 계획
 
 문서 레퍼런스를 공통 증권사 API SDK로 확장하기 위한 방향성은 [docs/sdk-architecture-plan.md](docs/sdk-architecture-plan.md)에 정리되어 있습니다.
